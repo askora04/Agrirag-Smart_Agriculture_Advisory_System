@@ -1,0 +1,154 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriRAG | Smart Farming Advisor</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AgriRAG</h1>
+            <p>Empowering Agriculture with Local AI & Machine Learning</p>
+        </header>
+
+        <div class="main-grid">
+            <!-- Prediction Section -->
+            <div class="card">
+                <h2>🌱 Crop Recommendation</h2>
+                <p style="margin-bottom: 1rem; font-size: 0.9rem; color: #666;">
+                    Input soil and weather metrics to find the optimal crop for your land.
+                </p>
+                <form method="POST">
+                    {% csrf_token %}
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        {% for field in form %}
+                        <div class="form-group">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <button type="submit" name="predict_btn">Analyze Soil & Recommend</button>
+                </form>
+
+                {% if prediction %}
+                <div class="prediction-result">
+                    <p>Suggested Optimal Crop:</p>
+                    <h3>{{ prediction }}</h3>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- RAG Chat Section -->
+            <div class="card">
+                <h2>📚 Smart Advisory (SLM)</h2>
+                <p style="margin-bottom: 1rem; font-size: 0.9rem; color: #666;">
+                    Ask questions about farming practices, pests, or fertilizers.
+                </p>
+                
+                <div class="chat-box" id="chatContainer">
+                    {% if chat_response %}
+                    <div class="chat-response">
+                        <strong>Advisor:</strong><br>
+                        {{ chat_response|linebreaks }}
+                    </div>
+                    {% else %}
+                    <div style="color: #999; text-align: center; margin-top: 5rem;">
+                        Ask a question to start the advisory session.
+                    </div>
+                    {% endif %}
+                </div>
+
+                <form method="POST" class="chat-input-area" id="chatForm">
+                    {% csrf_token %}
+                    <input type="text" name="query" value="{{ query }}" placeholder="e.g. How do I grow high-yield rice?" required id="chatInput">
+                    <button type="submit" name="chat_btn" id="askBtn" style="margin-top: 0; padding: 0.8rem 1.5rem;">Ask AI</button>
+                </form>
+
+                <div id="loadingIndicator" style="display: none; margin-top: 1rem; color: var(--primary); text-align: center; font-weight: 600;">
+                    <div class="spinner" style="border: 4px solid #f3f3f3; border-top: 4px solid var(--primary); border-radius: 50%; width: 20px; height: 20px; animation: spin 2s linear infinite; display: inline-block; margin-right: 10px; vertical-align: middle;"></div>
+                    AI is thinking... (First run downloads 2.5GB model)
+                </div>
+
+                <style>
+                    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+                </style>
+
+                <script>
+                    document.getElementById('chatForm').addEventListener('submit', function(e) {
+                        e.preventDefault();
+                        
+                        const input = document.getElementById('chatInput');
+                        const query = input.value;
+                        const askBtn = document.getElementById('askBtn');
+                        const loading = document.getElementById('loadingIndicator');
+                        const chatContainer = document.getElementById('chatContainer');
+                        
+                        if (!query.trim()) return;
+
+                        // UI Feedback
+                        askBtn.disabled = true;
+                        askBtn.innerText = 'Analyzing...';
+                        loading.style.display = 'block';
+                        
+                        const formData = new URLSearchParams();
+                        formData.append('query', query);
+                        formData.append('chat_btn', 'true');
+                        formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+
+                        fetch(window.location.href, {
+                            method: 'POST',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'Content-Type': 'application/x-www-form-urlencoded'
+                            },
+                            body: formData
+                        })
+                        .then(response => response.json())
+                        .then(data => {
+                            loading.style.display = 'none';
+                            askBtn.disabled = false;
+                            askBtn.innerText = 'Ask AI';
+                            
+                            if (data.response) {
+                                chatContainer.innerHTML = `
+                                    <div class="chat-response">
+                                        <strong>Advisor:</strong><br>
+                                        ${data.response.replace(/\n/g, '<br>')}
+                                    </div>
+                                `;
+                            } else if (data.error) {
+                                chatContainer.innerHTML = `
+                                    <div class="chat-response" style="border-left-color: #ff4b2b;">
+                                        <strong>⚠️ System Note:</strong><br>
+                                        ${data.error}
+                                    </div>
+                                `;
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Error:', error);
+                            loading.style.display = 'none';
+                            askBtn.disabled = false;
+                            askBtn.innerText = 'Ask AI';
+                            chatContainer.innerHTML = `
+                                <div class="chat-response" style="border-left-color: #ff4b2b;">
+                                    <strong>Error:</strong><br>
+                                    Failed to connect to the advisor. Please check your connection or server status.
+                                </div>
+                            `;
+                        });
+                    });
+                </script>
+
+                <p style="font-size: 0.8rem; color: #888; margin-top: 1rem; text-align: center;">
+                    Running locally via TinyLlama-1.1B • No Internet/API Required
+                </p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
