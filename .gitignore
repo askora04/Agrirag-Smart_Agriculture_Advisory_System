@@ -1,0 +1,8 @@
+*.pyc
+__pycache__/
+venv/
+env/
+.env
+db.sqlite3
+staticfiles_build/
+.vercel

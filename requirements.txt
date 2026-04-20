@@ -1,0 +1,7 @@
+Django>=5.2.12
+scikit-learn
+joblib
+pandas
+numpy
+sentence-transformers
+whitenoise
